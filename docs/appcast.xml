@@ -3,12 +3,12 @@
     <channel>
         <title>JYBToolApp</title>
         <item>
-            <title>1.2.10</title>
-            <pubDate>Wed, 04 Nov 2026 01:07:20 +0000</pubDate>
-            <sparkle:version>20261104</sparkle:version>
-            <sparkle:shortVersionString>1.2.10</sparkle:shortVersionString>
+            <title>1.2.11</title>
+            <pubDate>Tue, 01 Dec 2026 10:45:27 +0000</pubDate>
+            <sparkle:version>20261201</sparkle:version>
+            <sparkle:shortVersionString>1.2.11</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/Aaron0927/JYBToolApp/releases/download/v1.2.10/JYBToolApp-v1.2.10.dmg" length="3116550" type="application/octet-stream" sparkle:edSignature="SIFM79LFJf3qbBCvvE28m0biX12NrIbylHFI0/H4akIDjqPtmXlNqHAfE9XAsUeg3Vj2rUMxMicWHJ+R9avYAA=="/>
+            <enclosure url="https://github.com/Aaron0927/JYBToolApp/releases/download/v1.2.11/JYBToolApp-v1.2.11.dmg" length="3130870" type="application/octet-stream" sparkle:edSignature="NNowl7bLv0tOlsULQbYxZLrxQZhF5H3PdD8krSpa7LzVysIZryovlKGEZA5OaDSLMFsIABFO9hJuYVBDd55SBQ=="/>
         </item>
     </channel>
 </rss>
