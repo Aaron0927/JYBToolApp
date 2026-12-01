@@ -355,6 +355,55 @@ public final class ReposYAMLService: Sendable {
     }
   }
 
+  public func updateRepositoriesConcurrently(
+    _ repositories: [RepoSwitchInfo],
+    maxConcurrentCount: Int,
+    logger: @escaping @Sendable (String) -> Void
+  ) async -> [RepoPullResult] {
+    let indexedRepositories = Array(repositories.enumerated())
+    let workspaceRepositories = indexedRepositories.filter { $0.element.scope == .workspace }
+    let dependencyRepositories = indexedRepositories.filter { $0.element.scope == .dependency }
+
+    var indexedResults = workspaceRepositories.map { indexedRepository in
+      let repo = indexedRepository.element
+      return (
+        indexedRepository.offset,
+        pullRepository(name: repo.name, path: repo.absolutePath, logger: logger)
+      )
+    }
+
+    let concurrentCount = max(1, maxConcurrentCount)
+    let dependencyResults = await withTaskGroup(of: (Int, RepoPullResult).self) { group in
+      var nextIndex = 0
+      var results: [(Int, RepoPullResult)] = []
+
+      func addNextRepositoryIfNeeded() {
+        guard nextIndex < dependencyRepositories.count else { return }
+        let indexedRepository = dependencyRepositories[nextIndex]
+        nextIndex += 1
+        group.addTask {
+          let repo = indexedRepository.element
+          let result = self.pullRepository(name: repo.name, path: repo.absolutePath, logger: logger)
+          return (indexedRepository.offset, result)
+        }
+      }
+
+      for _ in 0..<min(concurrentCount, dependencyRepositories.count) {
+        addNextRepositoryIfNeeded()
+      }
+
+      for await result in group {
+        results.append(result)
+        addNextRepositoryIfNeeded()
+      }
+
+      return results
+    }
+
+    indexedResults.append(contentsOf: dependencyResults)
+    return indexedResults.sorted { $0.0 < $1.0 }.map(\.1)
+  }
+
   public func makeWorkspaceRepoInfo(rootPath: String, targetBranch: String) -> RepoSwitchInfo {
     let rootURL = URL(fileURLWithPath: rootPath, isDirectory: true).standardizedFileURL
     let isRepo = isGitRepository(at: rootURL.path)
@@ -536,7 +585,19 @@ public final class ReposYAMLService: Sendable {
         return RepoPullResult(name: name, path: path, status: .skipped, message: "当前分支未配置 upstream")
       }
 
-      guard remoteBranchExists(upstream: upstream, at: path) else {
+      let hasRemoteBranch: Bool
+      do {
+        hasRemoteBranch = try remoteBranchExists(upstream: upstream, at: path)
+      } catch {
+        return RepoPullResult(
+          name: name,
+          path: path,
+          status: .failed,
+          message: "检查远程分支失败：\(error.localizedDescription)"
+        )
+      }
+
+      guard hasRemoteBranch else {
         return RepoPullResult(name: name, path: path, status: .skipped, message: "远程对应分支不存在")
       }
 
@@ -585,16 +646,19 @@ public final class ReposYAMLService: Sendable {
       .trimmingCharacters(in: .whitespacesAndNewlines)
   }
 
-  private func remoteBranchExists(upstream: String, at path: String) -> Bool {
+  private func remoteBranchExists(upstream: String, at path: String) throws -> Bool {
     let parts = upstream.split(separator: "/", maxSplits: 1).map(String.init)
-    guard parts.count == 2 else { return false }
+    guard parts.count == 2 else {
+      throw ProcessRunnerError.executionFailed("无法解析当前分支 upstream：\(upstream)")
+    }
 
-    let output = try? processRunner.run(
-      "git ls-remote --heads \(shellEscaped(parts[0])) \(shellEscaped(parts[1]))",
+    let remoteRef = "refs/heads/\(parts[1])"
+    let output = try processRunner.run(
+      "git ls-remote --heads \(shellEscaped(parts[0])) \(shellEscaped(remoteRef))",
       at: path,
       timeout: 60
     )
-    return !(output?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+    return !output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
   }
 
   private func createAutoStashIfNeeded(

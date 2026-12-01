@@ -84,8 +84,12 @@ public struct ProcessRunner: Sendable {
         let output = String(data: data, encoding: .utf8) ?? ""
         let errorOutput = String(data: errorData, encoding: .utf8) ?? ""
 
-        if process.terminationStatus != 0 && !errorOutput.isEmpty {
-            throw ProcessRunnerError.executionFailed(errorOutput.trimmingCharacters(in: .whitespacesAndNewlines))
+        if process.terminationStatus != 0 {
+            let failureReason = errorOutput.trimmingCharacters(in: .whitespacesAndNewlines)
+            let message = failureReason.isEmpty
+                ? "进程退出码：\(process.terminationStatus)"
+                : failureReason
+            throw ProcessRunnerError.executionFailed(message)
         }
 
         return output

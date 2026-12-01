@@ -505,11 +505,16 @@ public final class ReposSwitchViewModel {
     operationResults = [:]
     operationDetails = [:]
     LogManager.shared.info("========== 开始更新已选择的公版仓库（\(selectedRepositories.count) 个） ==========")
+    LogManager.shared.info("主仓库先更新，依赖仓库并发更新，最大并发数：\(Self.maxConcurrentRepoSwitchCount)")
 
+    let maxConcurrentCount = Self.maxConcurrentRepoSwitchCount
     currentTask = Task { @MainActor in
-      let result = await Task.detached { () -> PullResult in
+      let result = await Task.detached { () async -> PullResult in
         let service = ReposYAMLService()
-        let results = service.updateRepositories(selectedRepositories) { message in
+        let results = await service.updateRepositoriesConcurrently(
+          selectedRepositories,
+          maxConcurrentCount: maxConcurrentCount
+        ) { message in
           Task { @MainActor in
             LogManager.shared.debug(message)
           }
